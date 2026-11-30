@@ -1,0 +1,132 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidMiner(data) {
+      return data.keys().hasAll([
+        'uid',
+        'displayName',
+        'coinName',
+        'coinSymbol',
+        'alloy',
+        'totalTaps',
+        'totalEnergy',
+        'coinsMinted',
+        'streakDays',
+        'isPublic',
+        'createdAt',
+        'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'uid',
+        'displayName',
+        'coinName',
+        'coinSymbol',
+        'alloy',
+        'totalTaps',
+        'totalEnergy',
+        'coinsMinted',
+        'streakDays',
+        'isPublic',
+        'createdAt',
+        'updatedAt'
+      ])
+      && data.uid is string
+      && data.uid.size() >= 1
+      && data.uid.size() <= 128
+      && data.uid.matches('^[a-zA-Z0-9_\\-]+$')
+      && data.uid == request.auth.uid
+      && data.displayName is string
+      && data.displayName.size() >= 1
+      && data.displayName.size() <= 32
+      && data.coinName is string
+      && data.coinName.size() >= 1
+      && data.coinName.size() <= 28
+      && data.coinSymbol is string
+      && data.coinSymbol.size() >= 1
+      && data.coinSymbol.size() <= 6
+      && data.coinSymbol.matches('^[A-Z0-9]+$')
+      && data.alloy in ['solid-gold', 'obsidian-gold', 'platinum-mint']
+      && data.totalTaps is int
+      && data.totalTaps >= 0
+      && data.totalTaps <= 1000000000
+      && (data.totalEnergy is int || data.totalEnergy is float)
+      && data.totalEnergy >= 0
+      && data.totalEnergy <= 100000000000
+      && data.coinsMinted is int
+      && data.coinsMinted >= 0
+      && data.coinsMinted <= 100000
+      && data.streakDays is int
+      && data.streakDays >= 0
+      && data.streakDays <= 3650
+      && data.isPublic is bool
+      && data.isPublic == true
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    match /leaderboard_miners/{minerId} {
+      allow get: if isValidId(minerId) && (
+        (resource != null && existing().isPublic == true) ||
+        (isSignedIn() && minerId == request.auth.uid)
+      );
+      allow list: if resource.data.totalTaps >= 0 && request.query.limit <= 10;
+
+      allow create: if isVerifiedUser()
+        && isValidId(minerId)
+        && minerId == request.auth.uid
+        && isValidMiner(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser()
+        && isValidId(minerId)
+        && minerId == request.auth.uid
+        && isValidMiner(incoming())
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'displayName',
+          'coinName',
+          'coinSymbol',
+          'alloy',
+          'totalTaps',
+          'totalEnergy',
+          'coinsMinted',
+          'streakDays',
+          'updatedAt'
+        ])
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().totalTaps >= existing().totalTaps
+        && incoming().totalEnergy >= existing().totalEnergy
+        && incoming().coinsMinted >= existing().coinsMinted;
+
+      allow delete: if isVerifiedUser()
+        && isValidId(minerId)
+        && minerId == request.auth.uid;
+    }
+  }
+}

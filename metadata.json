@@ -1,0 +1,6 @@
+{
+  "name": "ClickBank Energy Mint",
+  "description": "An interactive kinetic tapper game where screen taps generate ClickBank Energy to forge a 1-of-1 Genesis Coin and unlock a real ERC-20 deployment kit.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
